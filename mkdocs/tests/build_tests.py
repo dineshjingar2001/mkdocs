@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import logging
 import os.path
 import re
 import textwrap
@@ -803,6 +804,27 @@ class BuildTests(PathAssertionMixin, unittest.TestCase):
         '''
         with self._assert_build_logs(expected_logs):
             build.build(cfg)
+
+    @tempdir(
+        files={
+            'test/foo.md': '[bar](bar.md#missing-anchor)',
+            'test/bar.md': '## heading1',
+        }
+    )
+    @tempdir()
+    def test_anchor_warning_in_debug_mode(self, site_dir, docs_dir):
+        cfg = load_config(docs_dir=docs_dir, site_dir=site_dir, validation={'anchors': 'info'})
+        pages_log = logging.getLogger('mkdocs.structure.pages')
+        prev_level = pages_log.level
+        pages_log.setLevel(logging.DEBUG)
+        try:
+            expected_logs = '''
+                INFO:Doc file 'test/foo.md' contains a link 'bar.md#missing-anchor', but the doc 'test/bar.md' does not contain an anchor '#missing-anchor'.
+            '''
+            with self._assert_build_logs(expected_logs):
+                build.build(cfg)
+        finally:
+            pages_log.setLevel(prev_level)
 
     @tempdir(
         files={
